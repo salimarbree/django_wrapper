@@ -231,14 +231,77 @@ USE_TZ = True
 # https://docs.djangoproject.com/en/6.1/howto/static-files/
 
 STATIC_URL = 'static/'
+STATIC_ROOT = BASE_DIR / 'staticfiles'
 
 
 # Email
 # https://docs.djangoproject.com/en/6.1/topics/email/#topic-email-configuration
 
-MAILERS = {
-    'default': {
-        'BACKEND': 'django.core.mail.backends.console.EmailBackend',
+def _env_bool(name, default=False):
+    return os.environ.get(name, str(default)).lower() in ('1', 'true', 'yes')
+
+
+def _default_mailer():
+    backend = os.environ.get('EMAIL_BACKEND')
+    if backend:
+        return {'BACKEND': backend}
+    if DEBUG:
+        return {'BACKEND': 'django.core.mail.backends.console.EmailBackend'}
+    options = {
+        'host': os.environ.get('EMAIL_HOST', 'localhost'),
+        'port': int(os.environ.get('EMAIL_PORT', '25')),
+        'use_tls': _env_bool('EMAIL_USE_TLS'),
+        'use_ssl': _env_bool('EMAIL_USE_SSL'),
+    }
+    username = os.environ.get('EMAIL_HOST_USER', '')
+    password = os.environ.get('EMAIL_HOST_PASSWORD', '')
+    if username:
+        options['username'] = username
+    if password:
+        options['password'] = password
+    return {
+        'BACKEND': 'django.core.mail.backends.smtp.EmailBackend',
+        'OPTIONS': options,
+    }
+
+
+MAILERS = {'default': _default_mailer()}
+DEFAULT_FROM_EMAIL = os.environ.get('DEFAULT_FROM_EMAIL', 'webmaster@localhost')
+
+
+# Logging: errors go to the server log, not to API responses.
+LOG_LEVEL = os.environ.get('LOG_LEVEL', 'INFO')
+
+LOGGING = {
+    'version': 1,
+    'disable_existing_loggers': False,
+    'formatters': {
+        'plain': {
+            'format': '{asctime} {levelname} {name}: {message}',
+            'style': '{',
+        },
+    },
+    'handlers': {
+        'console': {
+            'class': 'logging.StreamHandler',
+            'formatter': 'plain',
+        },
+    },
+    'root': {
+        'handlers': ['console'],
+        'level': LOG_LEVEL,
+    },
+    'loggers': {
+        'django': {
+            'handlers': ['console'],
+            'level': LOG_LEVEL,
+            'propagate': False,
+        },
+        'django.server': {
+            'handlers': ['console'],
+            'level': LOG_LEVEL,
+            'propagate': False,
+        },
     },
 }
 

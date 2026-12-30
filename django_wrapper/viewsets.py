@@ -114,6 +114,7 @@ class PublicModelViewSet(BaseModelViewSet):
     def get_queryset(self):
         queryset = super().get_queryset()
         field_names = {field.name for field in queryset.model._meta.fields}
-        if self.action == "list" and "is_visible" in field_names:
+        # Hidden records are excluded from lists and from detail URLs.
+        if "is_visible" in field_names:
             queryset = queryset.filter(is_visible=True)
         return queryset
